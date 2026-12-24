@@ -654,7 +654,7 @@ public sealed class MainWindow : Window
         logScroll.ScrollToEnd();
     }
 
-    /// <summary>Offers the configured source and a local file picker while keeping the ongoing round intact.</summary>
+    /// <summary>Offers the configured source, a local file and a Google Sheets link while keeping the ongoing round intact.</summary>
     void ShowLoadMenu()
     {
         var menu = new ContextMenu
@@ -684,9 +684,59 @@ public sealed class MainWindow : Window
                 await LoadTickets(dialog.FileName);
         };
         menu.Items.Add(local);
+        var sheet = new MenuItem { Header = locale["sheetLink"] };
+        sheet.Click += async (_, _) =>
+        {
+            if (PromptSheetLink() is string link && await LoadTickets(link))
+                lastSheetLink = link;
+        };
+        menu.Items.Add(sheet);
         load.ContextMenu = menu;
         menu.PlacementTarget = load;
         menu.IsOpen = true;
+    }
+
+    string lastSheetLink = "";
+
+    /// <summary>Checks the pasted URL before any I/O and keeps the configured startup source unchanged.</summary>
+    string? PromptSheetLink()
+    {
+        var panel = new StackPanel { Margin = new(18) };
+        var dialog = new Window
+        {
+            Owner = this, Title = locale["sheetLink"].TrimEnd('…'), Content = panel,
+            Width = 540, SizeToContent = SizeToContent.Height, ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
+            Background = Color("menuBackground"), Foreground = Color("menuText"), FontSize = 14
+        };
+        panel.Children.Add(new TextBlock { Text = locale["sheetHint"], TextWrapping = TextWrapping.Wrap });
+        var input = new TextBox { Text = lastSheetLink, Padding = new(6), Margin = new(0, 10, 0, 6) };
+        panel.Children.Add(input);
+        var error = new TextBlock { Text = locale["sheetInvalid"], TextWrapping = TextWrapping.Wrap,
+            FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
+        panel.Children.Add(error);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0, 8, 0, 0) };
+        panel.Children.Add(actions);
+        var submit = new Button { Content = locale["load"], IsDefault = true };
+        actions.Children.Add(submit);
+        actions.Children.Add(new Button { Content = locale["sheetCancel"], IsCancel = true });
+        dialog.ContentRendered += (_, _) => { input.Focus(); input.SelectAll(); };
+        input.TextChanged += (_, _) => error.Visibility = Visibility.Collapsed;
+        submit.Click += (_, _) =>
+        {
+            try
+            {
+                TicketReader.GoogleCsvUri(input.Text.Trim());
+                dialog.DialogResult = true;
+            }
+            catch (TicketFormatException)
+            {
+                error.Visibility = Visibility.Visible;
+                input.Focus();
+            }
+        };
+        return dialog.ShowDialog() == true ? input.Text.Trim() : null;
     }
 
     /// <summary>Imports a complete replacement before updating the game, retaining old tickets and explaining failures in the log.</summary>

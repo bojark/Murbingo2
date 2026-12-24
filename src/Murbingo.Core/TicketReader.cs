@@ -152,12 +152,17 @@ public static class TicketReader
     /// <summary>Validates a Google Sheets link and preserves its sheet identifier when constructing a public CSV export URL.</summary>
     public static Uri GoogleCsvUri(string source)
     {
-        if (!Uri.TryCreate(source, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.Host != "docs.google.com")
+        if (!Uri.TryCreate(source, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.Host != "docs.google.com" ||
+            !uri.IsDefaultPort || uri.UserInfo.Length != 0)
             throw new TicketFormatException("badSource");
-        var match = System.Text.RegularExpressions.Regex.Match(uri.AbsolutePath, @"^/spreadsheets/d/([a-zA-Z0-9_-]+)");
+        var match = System.Text.RegularExpressions.Regex.Match(uri.AbsolutePath, @"^/spreadsheets/(?:u/[0-9]+/)?d/([a-zA-Z0-9_-]+)(?:/(?:edit|view|preview|copy|export|htmlview)?)?$");
         if (!match.Success)
             throw new TicketFormatException("badSource");
-        var gid = System.Text.RegularExpressions.Regex.Match(uri.Query + uri.Fragment, @"gid=(\d+)");
+        // The fragment can point to a newly selected tab while the query still names the previous tab.
+        var gid = System.Text.RegularExpressions.Regex.Match(uri.Fragment + uri.Query, @"[?#&]gid(?:=([^&#?]*))?(?=[&#?]|$)");
+        if (gid.Success && !uint.TryParse(gid.Groups[1].Value, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out _))
+            throw new TicketFormatException("badSource");
         return new($"https://docs.google.com/spreadsheets/d/{match.Groups[1].Value}/export?format=csv&gid={(gid.Success ? gid.Groups[1].Value : "0")}");
     }
 }

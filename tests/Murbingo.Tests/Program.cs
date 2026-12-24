@@ -133,6 +133,23 @@ using (var mem = new MemoryStream())
     Check(t.Name == "Player name" && t.Numbers.SequenceEqual(new[] { 2, 3 }), "XLSX shared strings, rich text, sparse cells, cached formulas, relationship paths");
 }
 
+const string sheetUrl = "https://docs.google.com/spreadsheets/d/a_B-1";
+Check(TicketReader.GoogleCsvUri(sheetUrl + "/edit?usp=sharing").Query == "?format=csv&gid=0", "shared link without tab");
+Check(TicketReader.GoogleCsvUri(sheetUrl + "/edit?gid=1#gid=42").Query == "?format=csv&gid=42", "active tab overrides stale query");
+Check(TicketReader.GoogleCsvUri("https://docs.google.com/spreadsheets/u/0/d/a_B-1/edit#gid=7").AbsoluteUri ==
+    sheetUrl + "/export?format=csv&gid=7", "account-specific link exports selected tab");
+foreach (var invalid in new[] { "", "tickets.csv", "http://docs.google.com/spreadsheets/d/id",
+    "https://docs.google.com.example.org/spreadsheets/d/id", "https://docs.google.com/document/d/id",
+    sheetUrl + "/edit#gid=12x", sheetUrl + "/edit?gid=", sheetUrl + ".csv" })
+{
+    try
+    {
+        TicketReader.GoogleCsvUri(invalid);
+        throw new Exception("Accepted invalid Google Sheets link");
+    }
+    catch (TicketFormatException ex) when (ex.Code == "badSource") { }
+}
+Check(true, "invalid links and malformed tab identifiers rejected before download");
 Check(TicketReader.GoogleCsvUri("https://docs.google.com/spreadsheets/d/abc123/edit?gid=123#gid=123").ToString() == "https://docs.google.com/spreadsheets/d/abc123/export?format=csv&gid=123", "Google URL export and sheet gid");
 foreach (double width in new[]
 {
