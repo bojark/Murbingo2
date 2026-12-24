@@ -3,6 +3,8 @@ namespace Murbingo.Core;
 public sealed record Ticket(string Name, IReadOnlyList<int> Numbers, string Id)
 {
     public IReadOnlyList<int> RepeatedNumbers { get; init; } = Array.Empty<int>();
+    /// <summary>Preserves the imported sequence for display while scoring uses unique sorted numbers.</summary>
+    public IReadOnlyList<int> SourceNumbers { get; init; } = Numbers;
     public bool HasRepeatedNumbers => RepeatedNumbers.Count > 0;
 }
 

@@ -57,6 +57,8 @@
   "localFile": "Open local file…",
   "fileFilter": "Tickets (*.csv;*.tsv;*.xlsx)|*.csv;*.tsv;*.xlsx",
   "loading": "Loading tickets: {0}",
+  "rosterRepeat": "Repeat · * for both issues",
+  "rosterRange": "Outside pool ({0} balls)",
   "loaded": "Loaded {0} tickets. Results recalculated.",
   "loadFailed": "Tickets were not loaded. Previous list retained. Reason: {0}",
   "imageFallback": "Image unavailable: {0}. Using fallback artwork.",

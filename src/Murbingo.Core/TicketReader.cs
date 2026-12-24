@@ -126,12 +126,14 @@ public static class TicketReader
             string name = row[0].Trim();
             if (name.Length == 0)
                 throw new TicketFormatException("emptyName", rowNumber);
+            var sourceNumbers = new List<int>();
             var numbers = new SortedSet<int>();
             var repeated = new SortedSet<int>();
             foreach (var cell in row.Skip(1).Where(c => !string.IsNullOrWhiteSpace(c)))
             {
                 if (!decimal.TryParse(cell.Trim(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out var value) || value != decimal.Truncate(value) || value < int.MinValue || value > int.MaxValue)
                     throw new TicketFormatException("badNumber", rowNumber, cell);
+                sourceNumbers.Add((int)value);
                 if (!numbers.Add((int)value))
                     repeated.Add((int)value);
             }
@@ -141,7 +143,7 @@ public static class TicketReader
             string identity = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(name + "\0" + string.Join(",", numbers))));
             int occurrence = occurrences.GetValueOrDefault(identity);
             occurrences[identity] = occurrence + 1;
-            result.Add(new(name, numbers.ToArray(), identity + ":" + occurrence) { RepeatedNumbers = repeated.ToArray() });
+            result.Add(new(name, numbers.ToArray(), identity + ":" + occurrence) { SourceNumbers = sourceNumbers.ToArray(), RepeatedNumbers = repeated.ToArray() });
         }
 
         if (result.Count == 0)

@@ -643,6 +643,25 @@ public sealed class MainWindow : Window
             "draw" => "logDraw",
             _ => "logText"
         }) });
+        if (e.Args.LastOrDefault() is TicketRoster roster)
+            AppendRoster(roster);
+    }
+
+    /// <summary>Renders the import snapshot with a localized color key and one wrapping line per ticket.</summary>
+    void AppendRoster(TicketRoster roster)
+    {
+        var legend = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new(0, 0, 6, 5) };
+        legend.Inlines.Add(new System.Windows.Documents.Run(locale["rosterRepeat"]) { Foreground = Color("repeatedWinnerText") });
+        legend.Inlines.Add(new System.Windows.Documents.Run("  ·  ") { Foreground = Color("logText") });
+        legend.Inlines.Add(new System.Windows.Documents.Run(locale.Format("rosterRange", roster.BallCount)) { Foreground = Color("problemText") });
+        logs.Children.Add(legend);
+        foreach (var ticket in roster.Tickets)
+        {
+            var row = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new(0, 0, 6, 3) };
+            foreach (var part in roster.FormatRow(ticket))
+                row.Inlines.Add(new System.Windows.Documents.Run(part.Text) { Foreground = Color(part.ColorKey) });
+            logs.Children.Add(row);
+        }
     }
 
     /// <summary>Rebuilds the visible log from stored events after clearing or changing the interface language.</summary>
@@ -750,8 +769,9 @@ public sealed class MainWindow : Window
         try
         {
             var replacement = await Sources.ReadTickets(source);
-            RenderEvaluation(game.ReplaceTickets(replacement));
-            Log("loaded", "info", replacement.Count);
+            var evaluation = game.ReplaceTickets(replacement);
+            Log("loaded", "info", replacement.Count, new TicketRoster(replacement, game.Count));
+            RenderEvaluation(evaluation);
             RefreshRound();
             return true;
         }

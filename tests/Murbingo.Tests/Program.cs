@@ -25,6 +25,19 @@ for (int round = 0; round < 100; round++)
 }
 
 Check(true, "100 complete rounds of 99 balls, no duplicates, sorted pools, exhaustion");
+var imported = TicketReader.ParseCsv("Иван,4,2,4,0,8,8,5\nИван,5,1\nАнна,2");
+var roster = new Murbingo.App.TicketRoster(imported, 5);
+var parts = roster.FormatRow(imported[0]).ToArray();
+Check(roster.Tickets.Select(ticket => string.Concat(roster.FormatRow(ticket).Select(p => p.Text)))
+    .SequenceEqual(new[] { "Иван (4 2 4 0 8* 8* 5)", "Иван (5 1)", "Анна (2)" }), "roster retains row order, repeated names and unsorted numbers");
+Check(parts.Where(p => p.ColorKey == "repeatedWinnerText").Select(p => p.Text).SequenceEqual(new[] { "4", "4", "*", "*" }),
+    "repeats and dual warning stars use purple");
+Check(parts.Where(p => p.ColorKey == "problemText").Select(p => p.Text).SequenceEqual(new[] { "0", "8", "8" }),
+    "outside numbers use orange even when repeated");
+Check(imported[0].Numbers.SequenceEqual(new[] { 0, 2, 4, 5, 8 }), "display order does not affect scoring");
+var nextRoster = new Murbingo.App.TicketRoster(imported, 8);
+Check(nextRoster.FormatRow(imported[0]).Count(p => p.ColorKey == "problemText") == 1 &&
+    roster.FormatRow(imported[0]).SequenceEqual(parts), "range changes do not recolor past imports");
 var empty = new Game(0);
 Check(empty.Draw() == null && empty.Last == null && empty.Remaining.Count == 0, "00 empty round");
 var g = new Game(5);
@@ -130,6 +143,7 @@ using (var mem = new MemoryStream())
 
     mem.Position = 0;
     var t = TicketReader.ParseXlsx(mem)[0];
+    Check(t.SourceNumbers.SequenceEqual(new[] { 2, 3 }), "XLSX roster skips blank cells and keeps formula results");
     Check(t.Name == "Player name" && t.Numbers.SequenceEqual(new[] { 2, 3 }), "XLSX shared strings, rich text, sparse cells, cached formulas, relationship paths");
 }
 
